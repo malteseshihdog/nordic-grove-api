@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nordic Grove — Concierge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Primary UI font loaded per locale (see applyLocale) -->
+  <style>
+    :root {
+      --ui-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+      --white: #fafbfa;
+      --white-glass: rgba(255, 255, 255, 0.55);
+      --white-glass-strong: rgba(255, 255, 255, 0.72);
+      --emerald: #0d5c4a;
+      --emerald-soft: rgba(13, 92, 74, 0.12);
+      --emerald-glow: rgba(13, 92, 74, 0.35);
+      --gold: #c9a227;
+      --gold-soft: rgba(201, 162, 39, 0.22);
+      --text: #1a2420;
+      --text-muted: #5c6b63;
+      --shadow-soft: 0 24px 80px rgba(13, 40, 32, 0.08);
+      --radius-lg: 28px;
+      --radius-md: 18px;
+      --radius-sm: 12px;
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-size: clamp(15px, 0.35vw + 13px, 20px);
+    }
+
+    body {
+      font-family: var(--ui-font);
+      font-weight: 400;
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      letter-spacing: -0.01em;
+      text-rendering: optimizeLegibility;
+    }
+
+    /* Isolate bidirectional runs so LTR numbers / Latin do not reorder Kurdish paragraphs */
+    .bubble,
+    .input-glass input,
+    .product-body h3,
+    .product-body p {
+      unicode-bidi: isolate;
+    }
+
+    html[dir="rtl"] .top-bar {
+      flex-direction: row-reverse;
+    }
+
+    html[dir="rtl"] .lang-toggle {
+      flex-direction: row-reverse;
+    }
+
+    html[dir="rtl"] .chat-input-row {
+      flex-direction: row-reverse;
+    }
+
+    html[dir="rtl"] .payment-strip {
+      flex-direction: row-reverse;
+    }
+
+    html[dir="rtl"] .product-meta {
+      flex-direction: row-reverse;
+    }
+
+    /* Sorani / Arabic: calmer tracking; keeps glass UI readable */
+    html[dir="rtl"] body {
+      letter-spacing: 0;
+    }
+
+    html[dir="rtl"] .bubble {
+      line-height: 1.65;
+    }
+
+    /* Layered blurred backdrop — no image asset required */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 120% 80% at 10% 20%, rgba(13, 92, 74, 0.35) 0%, transparent 50%),
+        radial-gradient(ellipse 100% 70% at 90% 80%, rgba(201, 162, 39, 0.15) 0%, transparent 45%),
+        linear-gradient(165deg, #e8f0ec 0%, #dce8e2 40%, #eef3f0 100%);
+    }
+
+    .backdrop::before {
+      content: "";
+      position: absolute;
+      inset: -8%;
+      background:
+        url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      opacity: 0.6;
+      filter: blur(60px);
+      transform: scale(1.1);
+    }
+
+    .backdrop-blobs {
+      position: absolute;
+      inset: 0;
+      filter: blur(80px);
+      opacity: 0.9;
+    }
+
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      mix-blend-mode: multiply;
+    }
+
+    .blob-1 {
+      width: min(45vw, 720px);
+      height: min(45vw, 720px);
+      background: rgba(180, 210, 198, 0.85);
+      top: -10%;
+      left: -5%;
+    }
+
+    .blob-2 {
+      width: min(38vw, 600px);
+      height: min(38vw, 600px);
+      background: rgba(220, 230, 224, 0.9);
+      bottom: -5%;
+      right: -8%;
+    }
+
+    .blob-3 {
+      width: min(25vw, 400px);
+      height: min(25vw, 400px);
+      background: rgba(13, 92, 74, 0.2);
+      top: 40%;
+      right: 15%;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: clamp(1.25rem, 3vw, 3rem);
+      max-width: min(2560px, 100%);
+      margin: 0 auto;
+    }
+
+    /* Top bar */
+    .top-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      margin-bottom: clamp(1rem, 2vw, 1.75rem);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .brand-mark {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, var(--emerald) 0%, #0a4638 100%);
+      box-shadow: 0 8px 32px var(--emerald-glow), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      display: grid;
+      place-items: center;
+    }
+
+    .brand-mark svg {
+      width: 22px;
+      height: 22px;
+      color: var(--white);
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+    }
+
+    .brand-name {
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+    }
+
+    .brand-tag {
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      padding: 4px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .lang-toggle.glass-card {
+      border-radius: 999px;
+    }
+
+    .lang-toggle button {
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 0.55rem 1rem;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color 0.2s, background 0.2s, box-shadow 0.2s;
+    }
+
+    .lang-toggle button:hover {
+      color: var(--emerald);
+    }
+
+    .lang-toggle button.active {
+      background: var(--white);
+      color: var(--emerald);
+      box-shadow: 0 2px 12px rgba(13, 92, 74, 0.12);
+    }
+
+    /* Main grid */
+    .layout {
+      width: 100%;
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+      gap: clamp(1rem, 2vw, 2rem);
+      align-items: stretch;
+      min-height: min(85vh, 1200px);
+    }
+
+    @media (max-width: 1024px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Chat panel — uses .glass-card */
+    .chat-shell {
+      display: flex;
+      flex-direction: column;
+      box-shadow:
+        var(--shadow-soft),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        0 0 0 1px rgba(201, 162, 39, 0.12);
+      overflow: hidden;
+      min-height: 560px;
+    }
+
+    .chat-shell.glass-card {
+      border-radius: var(--radius-lg);
+    }
+
+    .chat-header {
+      padding: 1.1rem 1.35rem;
+      border-bottom: 1px solid rgba(13, 92, 74, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, transparent 100%);
+    }
+
+    .assistant-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--emerald-soft), var(--gold-soft));
+      border: 1px solid rgba(201, 162, 39, 0.35);
+      display: grid;
+      place-items: center;
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: var(--emerald);
+    }
+
+    .assistant-meta h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .assistant-meta p {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 0 3px var(--emerald-soft);
+    }
+
+    .chat-messages {
+      flex: 1;
+      padding: 1.35rem 1.35rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      overflow-y: auto;
+    }
+
+    .msg {
+      max-width: 88%;
+      animation: fadeUp 0.5s ease backwards;
+    }
+
+    .msg:nth-child(2) { animation-delay: 0.08s; }
+    .msg:nth-child(3) { animation-delay: 0.16s; }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .msg.assistant {
+      align-self: flex-start;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+    }
+
+    .bubble {
+      padding: 1rem 1.15rem;
+      border-radius: var(--radius-md);
+      font-size: 0.88rem;
+      line-height: 1.55;
+      font-weight: 400;
+    }
+
+    .msg.assistant .bubble {
+      background: var(--white-glass-strong);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 32px rgba(13, 40, 32, 0.06);
+      border-inline-start: 3px solid var(--emerald);
+    }
+
+    .msg.user .bubble {
+      background: rgba(13, 92, 74, 0.92);
+      color: var(--white);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .bubble strong {
+      font-weight: 600;
+      color: var(--emerald);
+    }
+
+    .msg.user .bubble strong {
+      color: rgba(255, 255, 255, 0.95);
+    }
+
+    .gold-rule {
+      height: 1px;
+      width: 48px;
+      background: linear-gradient(to inline-end, var(--gold), transparent);
+      margin-block: 0.75rem;
+      margin-inline: 0;
+      border-radius: 1px;
+    }
+
+    /* Input area */
+    .chat-input-wrap {
+      padding: 1rem 1.25rem 1.25rem;
+      border-top: 1px solid rgba(13, 92, 74, 0.06);
+      background: linear-gradient(0deg, rgba(255, 255, 255, 0.45) 0%, transparent 100%);
+    }
+
+    .chat-input-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.75rem;
+    }
+
+    .input-glass {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.65rem 1rem;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: inset 0 1px 2px rgba(13, 40, 32, 0.04);
+    }
+
+    .input-glass input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 0.88rem;
+      color: var(--text);
+      outline: none;
+      min-height: 24px;
+    }
+
+    .input-glass input::placeholder {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .send-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      border: none;
+      cursor: pointer;
+      background: linear-gradient(145deg, var(--emerald) 0%, #094a3c 100%);
+      color: var(--white);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 10px 28px var(--emerald-glow);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .send-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 36px var(--emerald-glow);
+    }
+
+    .payment-strip {
+      margin-top: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .payment-strip span {
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .klarna-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.45rem 0.75rem;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(201, 162, 39, 0.25);
+      backdrop-filter: blur(12px);
+    }
+
+    .klarna-badge svg {
+      height: 22px;
+      width: auto;
+    }
+
+    /* Sidebar — product cards */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .sidebar-title {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding-inline-start: 0.35rem;
+    }
+
+    .product-card {
+      cursor: pointer;
+      box-shadow: var(--shadow-soft);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 108px 1fr;
+      transition: transform 0.25s, box-shadow 0.25s;
+    }
+
+    .product-card.glass-card {
+      border-radius: var(--radius-md);
+    }
+
+    .product-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 28px 64px rgba(13, 40, 32, 0.1);
+    }
+
+    @media (max-width: 1024px) {
+      .product-card {
+        grid-template-columns: 96px 1fr;
+      }
+    }
+
+    .product-visual {
+      position: relative;
+      min-height: 112px;
+      background: linear-gradient(160deg, var(--emerald-soft) 0%, rgba(255, 255, 255, 0.4) 100%);
+    }
+
+    .product-visual::after {
+      content: "";
+      position: absolute;
+      inset: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(201, 162, 39, 0.35);
+      pointer-events: none;
+    }
+
+    .product-icon {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 2rem;
+      opacity: 0.92;
+    }
+
+    .organic-badge {
+      position: absolute;
+      top: 8px;
+      inset-inline-start: 8px;
+      font-size: 0.58rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0.25rem 0.4rem;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--emerald);
+      border: 1px solid rgba(13, 92, 74, 0.15);
+    }
+
+    .product-body {
+      padding: 0.85rem 1rem 0.9rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.35rem;
+    }
+
+    .product-body h3 {
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .product-body p {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .product-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 0.25rem;
+    }
+
+    .price {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--emerald);
+    }
+
+    .price span {
+      font-size: 0.65rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .add-link {
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--gold);
+      border: none;
+      background: none;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .add-link:hover {
+      color: var(--emerald);
+    }
+
+    footer.note {
+      margin-top: 1.5rem;
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-align: center;
+      letter-spacing: 0.04em;
+    }
+  </style>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true">
+    <div class="backdrop-blobs">
+      <div class="blob blob-1"></div>
+      <div class="blob blob-2"></div>
+      <div class="blob blob-3"></div>
+    </div>
+  </div>
+
+  <div class="app">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M12 3C8 7 6 11 6 14a6 6 0 0 0 12 0c0-3-2-7-6-11Z" />
+            <path d="M12 14v7" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Nordic Grove</span>
+          <span class="brand-tag">Organic · Since 1892</span>
+        </div>
+      </div>
+
+      <nav class="lang-toggle glass-card" aria-label="Language">
+        <button type="button" data-lang="en" class="active">EN</button>
+        <button type="button" data-lang="sv">SV</button>
+        <button type="button" data-lang="de">DE</button>
+        <button type="button" data-lang="fr">FR</button>
+        <button type="button" data-lang="ckb" title="کوردی (سۆرانی)">CKB</button>
+        <button type="button" data-lang="kmr" title="Kurdî (Latînî)">KMR</button>
+      </nav>
+    </header>
+
+    <main class="layout">
+      <section class="chat-shell glass-card" aria-label="Concierge chat">
+        <div class="chat-header">
+          <div class="assistant-pill">
+            <div class="avatar" aria-hidden="true">AI</div>
+            <div class="assistant-meta">
+              <h2 id="ui-concierge-title">House Concierge</h2>
+              <p id="ui-concierge-sub">Seasonal pairings · sourcing · gifting</p>
+            </div>
+          </div>
+          <div class="status-dot" title="Online" aria-label="Online"></div>
+        </div>
+
+        <div class="chat-messages" id="chat-messages"></div>
+
+        <div class="chat-input-wrap">
+          <div class="chat-input-row">
+            <div class="input-glass">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5c6b63" stroke-width="1.5" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3-3" stroke-linecap="round" />
+              </svg>
+              <input type="text" id="chat-input" placeholder="" aria-label="Message" />
+            </div>
+            <button type="button" class="send-btn" aria-label="Send message">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+            </button>
+          </div>
+          <div class="payment-strip">
+            <span id="ui-secure-checkout">Secure checkout</span>
+            <div class="klarna-badge" title="Pay with Klarna">
+              <!-- Merchant-style Klarna treatment; use official marks in production -->
+              <svg viewBox="0 0 108 36" width="108" height="36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" role="img">
+                <title>Klarna</title>
+                <rect width="108" height="36" rx="10" fill="#FFB3C7" />
+                <text x="54" y="23" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#0B0B0B" letter-spacing="-0.02em">Klarna</text>
+              </svg>
+              <span id="ui-klarna-hint" style="font-size:0.65rem;color:#5c6b63;font-weight:500;letter-spacing:0.06em;">Pay later · Slice it</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="Suggested products">
+        <p class="sidebar-title" id="ui-sidebar-title">Staged for you</p>
+
+        <article class="product-card glass-card" data-product="bilberry" data-slug="arctic-bilberry-confit">
+          <div class="product-visual">
+            <span class="organic-badge" data-i18n-key="badge_organic">Organic</span>
+            <span class="product-icon" aria-hidden="true">🫐</span>
+          </div>
+          <div class="product-body">
+            <h3 class="product-title"></h3>
+            <p class="product-desc"></p>
+            <div class="product-meta">
+              <p class="price">189 kr <span data-i18n-key="unit_220g">/ 220g</span></p>
+              <button type="button" class="add-link" data-i18n-key="add">Add</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="product-card glass-card" data-product="rye" data-slug="slow-ferment-rye-seed-loaf">
+          <div class="product-visual">
+            <span class="organic-badge" data-i18n-key="badge_bio">Bio</span>
+            <span class="product-icon" aria-hidden="true">🥖</span>
+          </div>
+          <div class="product-body">
+            <h3 class="product-title"></h3>
+            <p class="product-desc"></p>
+            <div class="product-meta">
+              <p class="price">124 kr <span data-i18n-key="unit_loaf">/ loaf</span></p>
+              <button type="button" class="add-link" data-i18n-key="add">Add</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="product-card glass-card" data-product="petnat" data-slug="pet-nat-coastal-orchard">
+          <div class="product-visual">
+            <span class="organic-badge" data-i18n-key="badge_organic">Organic</span>
+            <span class="product-icon" aria-hidden="true">🍾</span>
+          </div>
+          <div class="product-body">
+            <h3 class="product-title"></h3>
+            <p class="product-desc"></p>
+            <div class="product-meta">
+              <p class="price">349 kr <span data-i18n-key="unit_bottle">/ bottle</span></p>
+              <button type="button" class="add-link" data-i18n-key="add">Add</button>
+            </div>
+          </div>
+        </article>
+      </aside>
+    </main>
+
+    <footer class="note" id="ui-footer-note">Interface concept — 4K-friendly vector UI. Klarna is a trademark of Klarna Bank AB; use official assets in production.</footer>
+  </div>
+
+  <script>
+    (function () {
+      const loadedFonts = new Set();
+
+      /** @typedef {'en'|'sv'|'de'|'fr'|'ckb'|'kmr'} Lang */
+
+      const LOCALE = {
+        en: {
+          dir: "ltr",
+          htmlLang: "en",
+          fontHref:
+            "https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600&display=swap",
+          fontFamily: '"Manrope", system-ui, -apple-system, sans-serif',
+        },
+        sv: {
+          dir: "ltr",
+          htmlLang: "sv",
+          fontHref:
+            "https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600&display=swap",
+          fontFamily: '"Manrope", system-ui, -apple-system, sans-serif',
+        },
+        de: {
+          dir: "ltr",
+          htmlLang: "de",
+          fontHref:
+            "https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600&display=swap",
+          fontFamily: '"Manrope", system-ui, -apple-system, sans-serif',
+        },
+        fr: {
+          dir: "ltr",
+          htmlLang: "fr",
+          fontHref:
+            "https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600&display=swap",
+          fontFamily: '"Manrope", system-ui, -apple-system, sans-serif',
+        },
+        /** Sorani (Arabic script) — RTL + Noto Sans Arabic (dynamic load) */
+        ckb: {
+          dir: "rtl",
+          htmlLang: "ckb",
+          fontHref:
+            "https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@300;400;500;600;700&display=swap",
+          fontFamily: '"Noto Sans Arabic", "Noto Naskh Arabic", system-ui, sans-serif',
+        },
+        /** Kurmanji (Latin script) — LTR + extended Latin coverage */
+        kmr: {
+          dir: "ltr",
+          htmlLang: "ku-Latn",
+          fontHref:
+            "https://fonts.googleapis.com/css2?family=Noto+Sans:wght@300;400;500;600&display=swap",
+          fontFamily: '"Noto Sans", system-ui, sans-serif',
+        },
+      };
+
+      const FALLBACK = ["en", "sv", "de", "fr", "ckb", "kmr"];
+
+      /** SEO path segment per UI language (e.g. domain.se/ku-sor/product-slug) */
+      const LANG_SLUGS = {
+        en: "en",
+        sv: "sv",
+        de: "de",
+        fr: "fr",
+        ckb: "ku-sor",
+        kmr: "ku-kur",
+      };
+
+      const SLUG_TO_LANG = {
+        en: "en",
+        sv: "sv",
+        de: "de",
+        fr: "fr",
+        "ku-sor": "ckb",
+        "ku-kur": "kmr",
+      };
+
+      const PRODUCT_SLUG_TO_ID = {
+        "arctic-bilberry-confit": "bilberry",
+        "slow-ferment-rye-seed-loaf": "rye",
+        "pet-nat-coastal-orchard": "petnat",
+      };
+
+      const state = { lang: "en", productSlug: /** @type {string|null} */ (null) };
+
+      function isFileOrStaticHtml() {
+        return location.protocol === "file:" || /\.html$/i.test(location.pathname);
+      }
+
+      function parseRoute() {
+        const re = /^\/(en|sv|de|fr|ku-sor|ku-kur)(?:\/([a-z0-9-]+))?\/?$/i;
+        const tryMatch = (segment) => {
+          const s = segment.replace(/^\/+|\/+$/g, "");
+          if (!s) return null;
+          const m = ("/" + s).match(re);
+          if (!m) return null;
+          const langKey = SLUG_TO_LANG[m[1].toLowerCase()];
+          const lang = langKey || "en";
+          const productSlug = m[2] ? m[2].toLowerCase() : null;
+          return { lang, productSlug };
+        };
+        if (isFileOrStaticHtml()) {
+          const raw = location.hash.replace(/^#\/?/, "");
+          return tryMatch(raw) || { lang: "en", productSlug: null };
+        }
+        const tail = location.pathname.split("/").filter(Boolean).join("/");
+        return tryMatch(tail) || { lang: "en", productSlug: null };
+      }
+
+      function buildLocalizedUrl(lang, productSlug) {
+        const seg = LANG_SLUGS[lang] || "en";
+        const prod = productSlug ? "/" + productSlug : "";
+        const pathPart = "/" + seg + prod;
+        if (isFileOrStaticHtml()) {
+          return location.pathname + location.search + "#" + pathPart;
+        }
+        return pathPart || "/";
+      }
+
+      function setLocalizedUrl(lang, productSlug, replace) {
+        state.lang = lang;
+        state.productSlug = productSlug;
+        const url = buildLocalizedUrl(lang, productSlug);
+        const fn = replace ? history.replaceState : history.pushState;
+        fn.call(history, { lang, productSlug }, "", url);
+        syncNavActive(lang);
+      }
+
+      function syncNavActive(lang) {
+        document.querySelectorAll(".lang-toggle button").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-lang") === lang);
+        });
+      }
+
+      function scrollToProductSlug(slug) {
+        if (!slug) return;
+        const id = PRODUCT_SLUG_TO_ID[slug];
+        const el = id
+          ? document.querySelector(`[data-product="${id}"]`)
+          : document.querySelector(`[data-slug="${slug}"]`);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      function updateDocumentTitle(lang, productSlug) {
+        const base = "Nordic Grove — Concierge";
+        if (!productSlug) {
+          document.title = base;
+          return;
+        }
+        const id = PRODUCT_SLUG_TO_ID[productSlug];
+        const p = id ? PRODUCT_COPY[id] : null;
+        const name = p ? pick(p.names, lang) : productSlug.replace(/-/g, " ");
+        document.title = `${name} · ${base}`;
+      }
+
+      const PRODUCT_COPY = {
+        bilberry: {
+          names: {
+            en: "Arctic bilberry confit",
+            sv: "Arktisk blåbärskonfikt",
+            de: "Arktische Heidelbeer-Konfitüre",
+            fr: "Confit de myrtille arctique",
+            ckb: "کۆنفیتی بڵوبەری ئارکتیک",
+            kmr: "Konfîta morên Arktîkê",
+          },
+          desc: {
+            en: "Hand-stirred, low sugar. Glass jar with wax seal.",
+            sv: "Handrörd, låg sockerhalt. Burk med vaxsigill.",
+            de: "Von Hand gerührt, wenig Zucker. Glas mit Wachssiegel.",
+            fr: "Brassé à la main, peu sucré. Pot avec sceau de cire.",
+            ckb: "بە دەست هەڵدەچووە، کەم شەکر. قاپی شووشە لەگەڵ مۆرێ مۆم.",
+            kmr: "Bi dest hatiye tev kirin, kêm şekir. Kûpika cam û mohra wax.",
+          },
+        },
+        rye: {
+          names: {
+            en: "Slow-ferment rye & seed loaf",
+            sv: "Långjäst råg- och frölimpa",
+            de: "Langsam fermentierter Roggen-Saat-Laib",
+            fr: "Pain de seigle aux graines, fermentation lente",
+            ckb: "نانی جووتی دروستکراو بە هەوکردنی هێوماند",
+            kmr: "Nanê çewdar yê dirêj-ferment kirî",
+          },
+          desc: {
+            en: "Stone-milled heritage grains, baked morning of dispatch.",
+            sv: "Stenkvarnade kultursorter, gräddad morgonen före leverans.",
+            de: "Steingemahlene Urgetreide, am Versandmorgen gebacken.",
+            fr: "Moulues sur pierre, cuites le matin de l’expédition.",
+            ckb: "دانەوەکان بە ئاسینی بەرد، لە بەیانی ناردن برژاون.",
+            kmr: "Cehên bi destana kevir, sibêşînê roja şandnê hatine pijandin.",
+          },
+        },
+        petnat: {
+          names: {
+            en: "Pet-nat · coastal orchard",
+            sv: "Pet-nat · kustodling",
+            de: "Pet-Nat · Küstenplantage",
+            fr: "Pétillant naturel · verger côtier",
+            ckb: "پێت نات · باخی کەناراوە",
+            kmr: "Pet-nat · çemxana peravê",
+          },
+          desc: {
+            en: "Wild ferment, gold-foil capsule. Chill to 7°C.",
+            sv: "Vildjäsning, guldfoliekapsyl. Serveras vid 7°C.",
+            de: "Wild fermentiert, Goldfolien-Kapsel. Auf 7°C kühlen.",
+            fr: "Fermentation sauvage, capsule dorée. Servir à 7°C.",
+            ckb: "هەوکردنی بەختەوەر، دەمامی زێڕین. سارد بکەرەوە بۆ ٧°س.",
+            kmr: "Fermenta wild, kapsula zêrîn. Heta 7°C sar bike.",
+          },
+        },
+      };
+
+      const UI = {
+        en: {
+          concierge_title: "House Concierge",
+          concierge_sub: "Seasonal pairings · sourcing · gifting",
+          chat_a1:
+            'Good afternoon. I have reserved our <strong>wild bilberry</strong> harvest for members this week. Shall I compose a tasting note in your selected language, or curate a cart around a dinner for four?<div class="gold-rule" aria-hidden="true"></div>All produce is EU organic certified; cold-chain ships within 24h from our fjord kitchen.',
+          chat_u1:
+            'Curate an <strong>aperitif set</strong> with low intervention wine — <strong>gold</strong> accent on the label if you have it.',
+          chat_a2:
+            'Understood. I am weighting <strong>emerald-toned</strong> glassware pairings and a linen napkin fold used in our Stockholm salon. You will see three cards on the right; tap <strong>Add</strong> to stage checkout. Klarna is available at payment.',
+          input_placeholder: "Describe a mood, a course, or a dietary line…",
+          sidebar_title: "Staged for you",
+          secure_checkout: "Secure checkout",
+          klarna_hint: "Pay later · Slice it",
+          badge_organic: "Organic",
+          badge_bio: "Bio",
+          add: "Add",
+          unit_220g: "/ 220g",
+          unit_loaf: "/ loaf",
+          unit_bottle: "/ bottle",
+          footer_note:
+            "Interface concept — 4K-friendly vector UI. Klarna is a trademark of Klarna Bank AB; use official assets in production.",
+        },
+        sv: {
+          concierge_title: "Husconcierge",
+          concierge_sub: "Säsongsparningar · inköp · gåvor",
+          chat_a1:
+            'God eftermiddag. Jag har reserverat vår skörd av <strong>vilda blåbär</strong> för medlemmar denna vecka. Ska jag skriva en provningsnot på ditt språk, eller sätta ihop en varukorg för en middag för fyra?<div class="gold-rule" aria-hidden="true"></div>Allt är EU-ekologiskt; kylkedja inom 24h från vårt fjordkök.',
+          chat_u1:
+            'Sätt ihop en <strong>aperitiflåda</strong> med vin med låg intervention — gärna <strong>guld</strong>accent på etiketten om ni har.',
+          chat_a2:
+            'Uppfattat. Jag vikter <strong>smaragdtonade</strong> glas och servettvikning från vår Stockholmssalong. Tre kort till höger; tryck <strong>Lägg till</strong> för att förbereda kassan. Klarna finns vid betalning.',
+          input_placeholder: "Beskriv en stämning, en rätt eller ett kostupplägg…",
+          sidebar_title: "Utvalt åt dig",
+          secure_checkout: "Säker utcheckning",
+          klarna_hint: "Betala senare · Dela upp",
+          badge_organic: "Ekologisk",
+          badge_bio: "Bio",
+          add: "Lägg till",
+          unit_220g: "/ 220 g",
+          unit_loaf: "/ limpa",
+          unit_bottle: "/ flaska",
+          footer_note:
+            "Konceptgränssnitt — 4K-vänlig vektor-UI. Klarna är varumärke som tillhör Klarna Bank AB; använd officiella tillgångar i produktion.",
+        },
+        de: {
+          concierge_title: "House Concierge",
+          concierge_sub: "Saisonale Pairings · Beschaffung · Geschenke",
+          chat_a1:
+            'Guten Tag. Unsere <strong>wilden Heidelbeeren</strong> sind diese Woche für Mitglieder reserviert. Soll ich eine Verkostungsnotiz in Ihrer Sprache verfassen oder einen Warenkorb für ein Viergangmenü kuratieren?<div class="gold-rule" aria-hidden="true"></div>Alles EU-Bio; Kühlkette innerhalb von 24h ab Fjordküche.',
+          chat_u1:
+            'Stellen Sie ein <strong>Aperitif-Set</strong> mit Wein mit wenig Intervention zusammen — <strong>goldene</strong> Akzente auf dem Etikett, falls vorhanden.',
+          chat_a2:
+            'Verstanden. Ich gewichte <strong>smaragdgrüne</strong> Glasware und eine Leinenserviette aus unserem Stockholmer Salon. Drei Karten rechts; <strong>Hinzufügen</strong> antippen. Klarna an der Kasse.',
+          input_placeholder: "Stimmung, Gang oder Ernährungslinie beschreiben…",
+          sidebar_title: "Für Sie zusammengestellt",
+          secure_checkout: "Sicherer Checkout",
+          klarna_hint: "Später zahlen · Raten",
+          badge_organic: "Bio",
+          badge_bio: "Bio",
+          add: "Hinzufügen",
+          unit_220g: "/ 220 g",
+          unit_loaf: "/ Laib",
+          unit_bottle: "/ Flasche",
+          footer_note:
+            "Interface-Konzept — 4K-freundliche Vektor-UI. Klarna ist eine Marke der Klarna Bank AB; in Produktion offizielle Assets nutzen.",
+        },
+        fr: {
+          concierge_title: "Concierge maison",
+          concierge_sub: "Accords de saison · approvisionnement · cadeaux",
+          chat_a1:
+            'Bonjour. J’ai réservé notre récolte de <strong>myrtilles sauvages</strong> pour les membres cette semaine. Souhaitez-vous une note de dégustation dans votre langue, ou un panier pour un dîner à quatre ?<div class="gold-rule" aria-hidden="true"></div>Tout est bio UE ; chaîne du froid sous 24h depuis notre cuisine fjord.',
+          chat_u1:
+            'Composez un <strong>set apéritif</strong> avec un vin peu interventionniste — accent <strong>or</strong> sur l’étiquette si possible.',
+          chat_a2:
+            'Compris. Je privilégie des verres <strong>émeraude</strong> et un pli de serviette lin de notre salon de Stockholm. Trois fiches à droite ; touchez <strong>Ajouter</strong> pour préparer le paiement. Klarna disponible.',
+          input_placeholder: "Décrivez une ambiance, un plat ou une ligne alimentaire…",
+          sidebar_title: "Sélection pour vous",
+          secure_checkout: "Paiement sécurisé",
+          klarna_hint: "Payer plus tard · Fractionner",
+          badge_organic: "Bio",
+          badge_bio: "Bio",
+          add: "Ajouter",
+          unit_220g: "/ 220 g",
+          unit_loaf: "/ pain",
+          unit_bottle: "/ bouteille",
+          footer_note:
+            "Concept d’interface — UI vectorielle adaptée 4K. Klarna est une marque de Klarna Bank AB ; utilisez les assets officiels en production.",
+        },
+        ckb: {
+          concierge_title: "کۆنسێرژی ماڵەوە",
+          concierge_sub: "هاوسەنگکردنی وەرزی · دابینکردن · دیاری",
+          chat_a1:
+            'ڕۆژباش. بۆ ئەندامان ئەم هەفتەیە <strong>بڵوبەری کێوی</strong>م بۆ تەرخان کردووە. دەتەوێت تێبینی تەمەوەر لە زمانەکەتدا بنووسم، یان سەبەتەیەک بۆ نیوەڕۆژی چوار کەس ئامادە بکەم؟<div class="gold-rule" aria-hidden="true"></div>هەموو بەرهەمەکان بڕوانامەی ئۆرگانیکی ئەورووپان؛ لە مەبەستی ٢٤ کاتژمێردا لە چێشتخانەی فیۆردەکەمان دەنێردرێت.',
+          chat_u1:
+            'سەتێکی <strong>ئاپێرۆتیف</strong> لەگەڵ شرابێکی کەم دەستتێوەردان — ئەگەر هەیە <strong>زێڕ</strong> لەسەر لیبڵەکە.',
+          chat_a2:
+            'تێگەیشتم. <strong>ڕەنگی زمڕودی</strong> جامەکان و شێوازی قەفەزی کەتانی سالۆنی ستۆکهۆڵممان هەڵدەبژێرم. سێ کارت لە لای ڕاست دەبینیت؛ <strong>زیادکردن</strong> بگرە بۆ ئامادەکردنی پارەدان. Klarna لە کاتی پارەداندادا بەردەستە.',
+          input_placeholder: "کەشێک، خواردن یان هێڵی خۆراک تێبنوسە…",
+          sidebar_title: "بۆ تۆ هەڵبژێردراوە",
+          secure_checkout: "پارەدانی پارێزراو",
+          klarna_hint: "دواتر بدرە · دابەشکردن",
+          badge_organic: "ئۆرگانیک",
+          badge_bio: "بایۆ",
+          add: "زیادکردن",
+          unit_220g: "/ ٢٢٠ گ",
+          unit_loaf: "/ نان",
+          unit_bottle: "/ بوتڵ",
+          footer_note:
+            "دەستپێکردنی ڕووکار — UI ڤێکتۆری گونجاو بۆ 4K. Klarna ناونیشانێکی Klarna Bank ABـە؛ لە بەرهەمهێناندا وێنەی فەرمی بەکاربهێنە.",
+        },
+        kmr: {
+          concierge_title: "Concierge-a malê",
+          concierge_sub: "Hevdana demsalî · çavkanî · diyarî",
+          chat_a1:
+            'Rojbaş. Ji bo endaman vê heftê <strong>mûrên wild</strong> tomar kirine. Dixwazî nota tadê bi zimanê te binivîsim, an sepetek ji bo şîvê çar kesan amade bikim?<div class="gold-rule" aria-hidden="true"></div>Hemû berhem EU organîk ne; di 24 demjimêran de ji meşxulê fjordê me tên şandin.',
+          chat_u1:
+            'Seteke <strong>aperîtîfê</strong> bi şeraba kêm-destwerdanê — ger hebe lîbelê bi accentê <strong>zêrîn</strong>.',
+          chat_a2:
+            'Fêm kir. Ez <strong>reş-emerald</strong> cam û livîna servêtê ji salonê Stokholmê me berçav dikim. Sê kart li aliyê rast; <strong>Zêde bike</strong> bike ji bo checkoutê. Klarna di dayînê de heye.',
+          input_placeholder: "Helwest, xwarin an xeta xwarinê binivîse…",
+          sidebar_title: "Ji bo te hatî hilbijartin",
+          secure_checkout: "Checkout ewle",
+          klarna_hint: "Paşê bidê · Parçe bike",
+          badge_organic: "Organîk",
+          badge_bio: "Bio",
+          add: "Zêde bike",
+          unit_220g: "/ 220 g",
+          unit_loaf: "/ nan",
+          unit_bottle: "/ şûşe",
+          footer_note:
+            "Konsepta interface — UI vector ji bo 4K. Klarna marka Klarna Bank AB ye; di produksiyonê de assetên fermî bi kar bîne.",
+        },
+      };
+
+      function ensureFontLink(href) {
+        if (!href || loadedFonts.has(href)) return;
+        loadedFonts.add(href);
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = href;
+        link.crossOrigin = "anonymous";
+        document.head.appendChild(link);
+      }
+
+      function pick(obj, lang) {
+        if (!obj) return "";
+        if (obj[lang]) return obj[lang];
+        for (const k of FALLBACK) {
+          if (obj[k]) return obj[k];
+        }
+        return Object.values(obj)[0] || "";
+      }
+
+      /** @param {Lang} lang */
+      function applyLocale(lang) {
+        const cfg = LOCALE[lang] || LOCALE.en;
+        document.documentElement.lang = cfg.htmlLang;
+        document.documentElement.dir = cfg.dir;
+        ensureFontLink(cfg.fontHref);
+        document.documentElement.style.setProperty("--ui-font", cfg.fontFamily);
+
+        const ui = UI[lang] || UI.en;
+        const setText = (id, text) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = text;
+        };
+
+        setText("ui-concierge-title", ui.concierge_title);
+        setText("ui-concierge-sub", ui.concierge_sub);
+
+        const tpl = [
+          ["assistant", "chat_a1"],
+          ["user", "chat_u1"],
+          ["assistant", "chat_a2"],
+        ];
+        const frag = document.createDocumentFragment();
+        tpl.forEach(([role, key]) => {
+          const row = document.createElement("div");
+          row.className = "msg " + role;
+          const bubble = document.createElement("div");
+          bubble.className = "bubble";
+          bubble.innerHTML = ui[key];
+          row.appendChild(bubble);
+          frag.appendChild(row);
+        });
+        const cm = document.getElementById("chat-messages");
+        if (cm) {
+          cm.innerHTML = "";
+          cm.appendChild(frag);
+        }
+
+        const input = document.getElementById("chat-input");
+        if (input) input.placeholder = ui.input_placeholder;
+        setText("ui-sidebar-title", ui.sidebar_title);
+        setText("ui-secure-checkout", ui.secure_checkout);
+        setText("ui-klarna-hint", ui.klarna_hint);
+        setText("ui-footer-note", ui.footer_note);
+
+        document.querySelectorAll("[data-i18n-key]").forEach((el) => {
+          const key = el.getAttribute("data-i18n-key");
+          if (key && ui[key] != null) el.textContent = ui[key];
+        });
+
+        document.querySelectorAll("[data-product]").forEach((card) => {
+          const id = card.getAttribute("data-product");
+          const p = PRODUCT_COPY[id];
+          if (!p) return;
+          const title = card.querySelector(".product-title");
+          const desc = card.querySelector(".product-desc");
+          if (title) title.textContent = pick(p.names, lang);
+          if (desc) desc.textContent = pick(p.desc, lang);
+        });
+
+        updateDocumentTitle(lang, state.productSlug);
+      }
+
+      document.querySelectorAll(".lang-toggle button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const lang = /** @type {Lang} */ (btn.getAttribute("data-lang") || "en");
+          const keepSlug = state.productSlug;
+          state.lang = lang;
+          state.productSlug = keepSlug;
+          applyLocale(lang);
+          setLocalizedUrl(lang, keepSlug, false);
+        });
+      });
+
+      document.querySelectorAll(".product-card").forEach((card) => {
+        card.addEventListener("click", (ev) => {
+          if (ev.target.closest(".add-link")) return;
+          const slug = card.getAttribute("data-slug");
+          if (!slug) return;
+          state.productSlug = slug;
+          setLocalizedUrl(state.lang, slug, false);
+          updateDocumentTitle(state.lang, slug);
+          scrollToProductSlug(slug);
+        });
+      });
+
+      window.addEventListener("popstate", () => {
+        const r = parseRoute();
+        state.lang = r.lang;
+        state.productSlug = r.productSlug;
+        applyLocale(r.lang);
+        syncNavActive(r.lang);
+        updateDocumentTitle(r.lang, r.productSlug);
+        scrollToProductSlug(r.productSlug);
+      });
+
+      (function initRoute() {
+        const r = parseRoute();
+        state.lang = r.lang;
+        state.productSlug = r.productSlug;
+        applyLocale(r.lang);
+        syncNavActive(r.lang);
+        updateDocumentTitle(r.lang, r.productSlug);
+        requestAnimationFrame(() => scrollToProductSlug(r.productSlug));
+        if (isFileOrStaticHtml() && !location.hash) {
+          history.replaceState({ lang: r.lang, productSlug: r.productSlug }, "", buildLocalizedUrl(r.lang, r.productSlug));
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>

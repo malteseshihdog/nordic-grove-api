@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Staff or AI workflow agents (metadata for routing / audit).
+model Agent {
+  id        String   @id @default(cuid())
+  name      String
+  role      String
+  locale    String   @default("sv-SE")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  orders    Order[]
+}
+
+model Order {
+  id                String      @id @default(cuid())
+  externalId        String?     @unique
+  klarnaOrderId     String?     @unique @map("klarna_order_id")
+  status            OrderStatus @default(PENDING)
+  currency          String      @default("SEK")
+  totalCents        Int         @default(0)
+  customerLocale    String      @default("sv-SE") @map("customer_locale")
+  customerEmail     String?     @map("customer_email")
+  pushSubscription  Json?       @map("push_subscription")
+  trackingNumber    String?     @map("tracking_number")
+  shippingCarrier   String?     @default("postnord") @map("shipping_carrier")
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  agentId           String?
+  agent               Agent?      @relation(fields: [agentId], references: [id])
+  lines               OrderLine[]
+}
+
+model OrderLine {
+  id         String  @id @default(cuid())
+  orderId    String
+  order      Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId  String  @db.Uuid
+  product    Product @relation(fields: [productId], references: [id])
+  quantity   Int
+  unitCents  Int
+}
+
+/// Maps to table `products` — translations JSONB keys e.g. AR, SV, KU_KUR, KU_SOR.
+model Product {
+  id             String   @id @default(uuid()) @db.Uuid
+  sku            String   @unique @db.VarChar(50)
+  priceBase      Decimal? @map("price_base") @db.Decimal(12, 2)
+  translations   Json
+  metadata       Json?
+  stockQuantity  Int      @default(0) @map("stock_quantity")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  lines          OrderLine[]
+
+  @@map("products")
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FULFILLED
+  CANCELLED
+}
